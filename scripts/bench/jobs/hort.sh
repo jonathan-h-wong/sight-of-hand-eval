@@ -10,7 +10,7 @@ pip install -q torch==2.4.1 torchvision==0.19.1 --index-url https://download.pyt
 git clone -q https://github.com/zerchen/hort $W/hort && git -C $W/hort checkout -q 77ae4f4
 cd $W/hort
 grep -v -E "^(gradio|chumpy|hydra|ipython|gym)" requirements.txt > /tmp/req.txt
-pip install -q -r /tmp/req.txt "git+https://github.com/zerchen/chumpy" pandas pyarrow boto3
+pip install -q -r /tmp/req.txt "git+https://github.com/zerchen/chumpy" pandas pyarrow boto3 "pyglet<2"
 PV=$(python3 -c "import sys; print(f'py3{sys.version_info.minor}')")
 pip install -q --no-index pytorch3d -f https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/${PV}_cu121_pyt241/download.html || \
   (export FORCE_CUDA=1 TORCH_CUDA_ARCH_LIST="8.0;8.6;8.9;9.0"; pip install -q --no-build-isolation "git+https://github.com/facebookresearch/pytorch3d.git@V0.7.8")

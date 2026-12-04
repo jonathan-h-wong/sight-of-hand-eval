@@ -64,7 +64,12 @@ def main():
     # WiLoR's renderer imports pyrender, whose viewer opens a pyglet window at import (no display, no GLU on the pod);
     # nothing here renders, so pyrender is replaced by an empty module (its names are only used inside methods)
     pr = types.ModuleType("pyrender")
-    pr.__getattr__ = lambda name: type(name, (), {})  # annotations like List[pyrender.Node] evaluate at import
+    def _attr(name):  # annotations like List[pyrender.Node] evaluate at import; dunders stay missing (inspect)
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return type(name, (), {})
+    pr.__getattr__ = _attr
+    pr.__file__ = "pyrender_stub.py"
     sys.modules["pyrender"] = pr
     sys.path.insert(0, os.getcwd())
     from torchvision import transforms

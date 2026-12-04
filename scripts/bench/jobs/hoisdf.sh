@@ -6,6 +6,7 @@ set -ex
 W=/workspace; B=s3://xray-hands
 mkdir -p $W/eval && aws s3 cp --quiet $EVAL_CODE - | tar -xzf - -C $W/eval
 python3 -c 'import torch' 2>/dev/null || pip install -q torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu126
+apt-get install -y -qq unzip > /dev/null 2>&1 || true
 pip install -q configargparse tqdm matplotlib opencv-python-headless scipy kornia trimesh chumpy tensorboard pillow pandas pyarrow \
   open3d || pip install -q configargparse tqdm matplotlib opencv-python-headless scipy kornia trimesh chumpy tensorboard pillow pandas pyarrow
 python3 -c 'import open3d' 2>/dev/null || { mkdir -p /tmp/o3d/open3d && echo "" > /tmp/o3d/open3d/__init__.py; export PYTHONPATH=$PYTHONPATH:/tmp/o3d; }
@@ -14,7 +15,16 @@ H=$W/hd; mkdir -p $H/ann $H/fast $H/img $H/dex
 # weights, templates, annotations, test SDFs (all of test.zip: the dataset indexes the full sorted SDF list)
 for f in ckpts simple_ycb_models; do aws s3 cp --quiet $B/raw/hoisdf/$f.zip $H/$f.zip && (cd $H && python3 -m zipfile -e $f.zip .); done
 aws s3 cp --quiet $B/raw/hoisdf/annotations.zip $H/annotations.zip
-aws s3 cp --quiet $B/raw/hoisdf/test.zip $H/test.zip && (cd $H/fast && python3 -m zipfile -e ../test.zip .) && rm $H/test.zip
+# raw/hoisdf/test.zip in the bucket is truncated (15.3 of 19.3 GB): take the Zenodo original (md5-checked) once and keep
+# a verified copy next to it
+MD5=23b7454f2bc940229f85b7042045f4fd
+if aws s3 ls $B/raw/hoisdf/test_verified.zip > /dev/null; then aws s3 cp --quiet $B/raw/hoisdf/test_verified.zip $H/test.zip
+else
+  curl -sfL --retry 5 -o $H/test.zip "https://zenodo.org/records/11668766/files/test.zip?download=1"
+  [ "$(md5sum $H/test.zip | cut -c1-32)" = $MD5 ] || { echo "test.zip md5 mismatch"; exit 1; }
+  aws s3 cp --quiet $H/test.zip $B/raw/hoisdf/test_verified.zip
+fi
+(cd $H/fast && (unzip -q ../test.zip || python3 -m zipfile -e ../test.zip .)) && rm $H/test.zip
 find $H -maxdepth 3 -type d | head -30; ls $H/fast/*; find $H -name "*.pth*"
 # frames: the split + a seeded random sample of HOISDF's own list
 aws s3 cp --quiet $SPLIT/frames.parquet $W/frames.parquet

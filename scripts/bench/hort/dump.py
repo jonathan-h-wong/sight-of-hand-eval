@@ -67,7 +67,9 @@ def main():
     def _attr(name):  # annotations like List[pyrender.Node] evaluate at import; dunders stay missing (inspect)
         if name.startswith("__"):
             raise AttributeError(name)
-        return type(name, (), {})
+        # inert class: any constructor arguments, any method call (WiLoR builds an OffscreenRenderer in __init__)
+        return type(name, (), {"__init__": lambda self, *a, **k: None,
+                               "__getattr__": lambda self, n: (lambda *a, **k: None)})
     pr.__getattr__ = _attr
     pr.__file__ = "pyrender_stub.py"
     sys.modules["pyrender"] = pr

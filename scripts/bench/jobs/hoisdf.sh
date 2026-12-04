@@ -20,7 +20,11 @@ aws s3 cp --quiet $B/raw/hoisdf/annotations.zip $H/annotations.zip
 MD5=23b7454f2bc940229f85b7042045f4fd
 if aws s3 ls $B/raw/hoisdf/test_verified.zip > /dev/null; then aws s3 cp --quiet $B/raw/hoisdf/test_verified.zip $H/test.zip
 else
-  curl -sfL --retry 5 -o $H/test.zip "https://zenodo.org/records/11668766/files/test.zip?download=1"
+  U="https://zenodo.org/api/records/11668766/files/test.zip/content"; SZ=19285092941
+  for i in $(seq 30); do  # resumable: long transfers from Zenodo drop
+    curl -sL --connect-timeout 30 -C - -o $H/test.zip "$U" || true
+    [ "$(stat -c %s $H/test.zip 2>/dev/null || echo 0)" = $SZ ] && break; echo "retry $i at $(stat -c %s $H/test.zip)"; sleep 10
+  done
   [ "$(md5sum $H/test.zip | cut -c1-32)" = $MD5 ] || { echo "test.zip md5 mismatch"; exit 1; }
   aws s3 cp --quiet $H/test.zip $B/raw/hoisdf/test_verified.zip
 fi

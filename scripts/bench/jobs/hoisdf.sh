@@ -15,19 +15,9 @@ H=$W/hd; mkdir -p $H/ann $H/fast $H/img $H/dex
 # weights, templates, annotations, test SDFs (all of test.zip: the dataset indexes the full sorted SDF list)
 for f in ckpts simple_ycb_models; do aws s3 cp --quiet $B/raw/hoisdf/$f.zip $H/$f.zip && (cd $H && python3 -m zipfile -e $f.zip .); done
 aws s3 cp --quiet $B/raw/hoisdf/annotations.zip $H/annotations.zip
-# raw/hoisdf/test.zip in the bucket is truncated (15.3 of 19.3 GB): take the Zenodo original (md5-checked) once and keep
-# a verified copy next to it
-MD5=23b7454f2bc940229f85b7042045f4fd
-if aws s3 ls $B/raw/hoisdf/test_verified.zip > /dev/null; then aws s3 cp --quiet $B/raw/hoisdf/test_verified.zip $H/test.zip
-else
-  U="https://zenodo.org/api/records/11668766/files/test.zip/content"; SZ=19285092941
-  for i in $(seq 30); do  # resumable: long transfers from Zenodo drop
-    curl -sL --connect-timeout 30 -C - -o $H/test.zip "$U" || true
-    [ "$(stat -c %s $H/test.zip 2>/dev/null || echo 0)" = $SZ ] && break; echo "retry $i at $(stat -c %s $H/test.zip)"; sleep 10
-  done
-  [ "$(md5sum $H/test.zip | cut -c1-32)" = $MD5 ] || { echo "test.zip md5 mismatch"; exit 1; }
-  aws s3 cp --quiet $H/test.zip $B/raw/hoisdf/test_verified.zip
-fi
+# raw/hoisdf/test.zip in the bucket is truncated (15.3 of 19.3 GB); test_verified.zip is the Zenodo original (md5
+# 23b7454f2bc940229f85b7042045f4fd, streamed to S3 from a machine Zenodo serves; pods get an error page)
+aws s3 cp --quiet $B/raw/hoisdf/test_verified.zip $H/test.zip
 (cd $H/fast && (unzip -q ../test.zip || python3 -m zipfile -e ../test.zip .)) && rm $H/test.zip
 find $H -maxdepth 3 -type d | head -30; ls $H/fast/*; find $H -name "*.pth*"
 # frames: the split + a seeded random sample of HOISDF's own list

@@ -1,4 +1,4 @@
-# HORT (zerchen/hort) + its WiLoR hand on the DexYCB common split. GPU pod with the CUDA devel image (light bootstrap
+# HORT (zerchen/hort) + its WiLoR hand, then MCC-HO (janehwu/mcc-ho) on that hand, on the DexYCB common split. GPU pod with the CUDA devel image (light bootstrap
 # of sight-of-hand, launched with its b0_submit.sh); pytorch3d and HORT's pointnet2_ops are built here if no wheel fits.
 # Env: EVAL_CODE (this repo, S3 tarball), GT (S3 gt.npz of the split), LIMIT (smoke test).
 set -ex
@@ -25,3 +25,13 @@ aws s3 cp --quiet $B/raw/mano/mano_v1_2.zip /tmp/mano.zip && (cd /tmp && python3
 aws s3 cp --quiet $GT $W/gt.npz
 python3 $W/eval/scripts/bench/hort/dump.py --gt $W/gt.npz --out $OUT/hort ${LIMIT:+--limit $LIMIT}
 cat $OUT/hort/_summary.json | head -c 600
+# MCC-HO on the WiLoR hand (main row) and on the GT hand (its paper's setting, upper bound)
+git clone -q https://github.com/janehwu/mcc-ho $W/mccho && git -C $W/mccho checkout -q 1462746
+pip install -q omegaconf plotly
+aws s3 cp --quiet $B/raw/baselines/mcc_ho/mccho_best_checkpoint.pth $W/mccho/
+cd $W/mccho
+python3 $W/eval/scripts/bench/mccho/dump.py --gt $W/gt.npz --hands $OUT/hort --checkpoint mccho_best_checkpoint.pth \
+  --out $OUT/mccho ${LIMIT:+--limit $LIMIT}
+python3 $W/eval/scripts/bench/mccho/dump.py --gt $W/gt.npz --gt-hand --checkpoint mccho_best_checkpoint.pth \
+  --out $OUT/mccho_gthand ${LIMIT:+--limit $LIMIT}
+head -c 400 $OUT/mccho/_summary.json; head -c 400 $OUT/mccho_gthand/_summary.json

@@ -6,7 +6,8 @@ Boxes are the GT 2D boxes (projected GT hand vertices / GT object mesh, clipped 
 GT crops; the demo's YOLO hand detector and Lang-SAM object box are skipped. Everything else follows demo.py: WiLoR on
 the hand box (rescale 2.0), HORT on the 224 crop around the union box, hand and object in the crop's virtual camera
 (focal 5000/256*224). The scorer aligns the wrist, so that camera's placement does not enter the scores.
-Per frame (metres): hand_v (778) = WiLoR vertices + cam_t, obj_pts = 0.3 * pointclouds_up + palm + objtrans.
+Per frame (metres): hand_v (778) = WiLoR vertices + cam_t, obj_pts = 0.3 * pointclouds_up + palm + objtrans (crop
+camera); hand_v_cam: the WiLoR hand in the image's true camera (MCC-HO's input).
 """
 import argparse
 import io
@@ -109,7 +110,15 @@ def main():
                 pc = hort(tf(crop[:, :, ::-1]).unsqueeze(0).to(dev), metas)
             objtrans = pc["objtrans"][0].float().cpu().numpy()
             pts = pc["pointclouds_up"][0].float().cpu().numpy() * 0.3
+            # the same WiLoR hand in the image's true camera (HaMeR-style cam_crop_to_full with the DexYCB K): MCC-HO's
+            # input hand, so both object-only methods reconstruct around one predicted hand
+            K = z["K"][i]
+            sc, tx, ty = o["pred_cam"][0].detach().cpu().numpy()
+            bc, bs = batch["box_center"][0].float().cpu().numpy(), float(batch["box_size"][0])
+            bsc = bs * sc + 1e-9
+            t_full = np.array([tx + 2 * (bc[0] - K[0, 2]) / bsc, ty + 2 * (bc[1] - K[1, 2]) / bsc, 2 * K[0, 0] / bsc])
             np.savez(out / f"{k}.npz", hand_v=(verts + cam_t).astype(np.float32),
+                     hand_v_cam=(verts + t_full).astype(np.float32),
                      hand_j_openpose=(joints + cam_t).astype(np.float32),
                      obj_pts=(pts + palm + cam_t + objtrans).astype(np.float32))
         except Exception as e:  # noqa: BLE001

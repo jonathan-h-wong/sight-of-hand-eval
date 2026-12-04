@@ -4,7 +4,7 @@
 set -ex
 W=/workspace; B=s3://xray-hands
 mkdir -p $W/eval && aws s3 cp --quiet $EVAL_CODE - | tar -xzf - -C $W/eval
-apt-get update -qq && apt-get install -y -qq libegl1 libgl1 libglib2.0-0 > /dev/null || true
+apt-get update -qq && apt-get install -y -qq libegl1 libgl1 libglu1-mesa libglib2.0-0 > /dev/null || true
 export PYOPENGL_PLATFORM=egl
 pip install -q torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
 git clone -q https://github.com/zerchen/hort $W/hort && git -C $W/hort checkout -q 77ae4f4

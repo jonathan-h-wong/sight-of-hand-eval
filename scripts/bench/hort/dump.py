@@ -16,6 +16,7 @@ import os
 import sys
 import tarfile
 import time
+import types
 from pathlib import Path
 
 import cv2
@@ -60,6 +61,11 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
+    # WiLoR's renderer imports pyrender, whose viewer opens a pyglet window at import (no display, no GLU on the pod);
+    # nothing here renders, so pyrender is replaced by an empty module (its names are only used inside methods)
+    pr = types.ModuleType("pyrender")
+    pr.__getattr__ = lambda name: type(name, (), {})  # annotations like List[pyrender.Node] evaluate at import
+    sys.modules["pyrender"] = pr
     sys.path.insert(0, os.getcwd())
     from torchvision import transforms
     from wilor.models import load_wilor

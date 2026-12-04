@@ -1,0 +1,27 @@
+# HORT (zerchen/hort) + its WiLoR hand on the DexYCB common split. GPU pod with the CUDA devel image (light bootstrap
+# of sight-of-hand, launched with its b0_submit.sh); pytorch3d and HORT's pointnet2_ops are built here if no wheel fits.
+# Env: EVAL_CODE (this repo, S3 tarball), GT (S3 gt.npz of the split), LIMIT (smoke test).
+set -ex
+W=/workspace; B=s3://xray-hands
+mkdir -p $W/eval && aws s3 cp --quiet $EVAL_CODE - | tar -xzf - -C $W/eval
+apt-get update -qq && apt-get install -y -qq libegl1 libgl1 libglib2.0-0 > /dev/null || true
+export PYOPENGL_PLATFORM=egl
+pip install -q torch==2.4.1 torchvision==0.19.1 --index-url https://download.pytorch.org/whl/cu121
+git clone -q https://github.com/zerchen/hort $W/hort && git -C $W/hort checkout -q 77ae4f4
+cd $W/hort
+grep -v -E "^(gradio|chumpy|hydra|ipython|gym)" requirements.txt > /tmp/req.txt
+pip install -q -r /tmp/req.txt "git+https://github.com/zerchen/chumpy" pandas pyarrow boto3
+PV=$(python3 -c "import sys; print(f'py3{sys.version_info.minor}')")
+pip install -q --no-index pytorch3d -f https://dl.fbaipublicfiles.com/pytorch3d/packaging/wheels/${PV}_cu121_pyt241/download.html || \
+  (export FORCE_CUDA=1 TORCH_CUDA_ARCH_LIST="8.0;8.6;8.9;9.0"; pip install -q --no-build-isolation "git+https://github.com/facebookresearch/pytorch3d.git@V0.7.8")
+python3 -c "import pytorch3d; print('pytorch3d', pytorch3d.__version__)"
+(export TORCH_CUDA_ARCH_LIST="8.0;8.6;8.9;9.0"; cd hort/models/tgs/models/snowflake/pointnet2_ops_lib && pip install -q --no-build-isolation .)
+mkdir -p pretrained_models mano_data/mano
+aws s3 cp --quiet $B/raw/baselines/wilor/wilor_final.ckpt pretrained_models/
+aws s3 cp --quiet $B/raw/baselines/wilor/detector.pt pretrained_models/
+aws s3 cp --quiet $B/raw/baselines/hort/hort_final.pth.tar pretrained_models/
+aws s3 cp --quiet $B/raw/mano/mano_v1_2.zip /tmp/mano.zip && (cd /tmp && python3 -m zipfile -e mano.zip m) && \
+  cp /tmp/m/mano_v1_2/models/MANO_RIGHT.pkl mano_data/mano/
+aws s3 cp --quiet $GT $W/gt.npz
+python3 $W/eval/scripts/bench/hort/dump.py --gt $W/gt.npz --out $OUT/hort ${LIMIT:+--limit $LIMIT}
+cat $OUT/hort/_summary.json | head -c 600

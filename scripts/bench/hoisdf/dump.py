@@ -60,7 +60,7 @@ def main():
     from common.metrics import eval_hand_joint
 
     cfg.calc_mutliscale_dim(cfg.use_big_decoder, cfg.resnet_type)  # as their main/test.py parse_args
-    cfg.set_args("0", a.ckpt)
+    cfg.set_args("0", "bench")  # a run name: their output dirs join it under output_dir (an absolute path would replace them)
     cfg.create_log_dir()
     t = Tester(None)
     t._make_batch_generator()

@@ -1,7 +1,7 @@
 # HORT (zerchen/hort) + its WiLoR hand, then MCC-HO (janehwu/mcc-ho) on that hand, on the DexYCB common split. GPU pod with the CUDA devel image (light bootstrap
 # of sight-of-hand, launched with its b0_submit.sh); pytorch3d and HORT's pointnet2_ops are built here if no wheel fits.
 # Env: EVAL_CODE (this repo, S3 tarball), GT (S3 gt.npz of the split), LIMIT (smoke test),
-#   HORT_FROM (S3 dir of a finished HORT dump: skip HORT, run MCC-HO on those hands).
+#   HORT_FROM (S3 dir of a finished HORT dump: skip HORT, run MCC-HO on those hands), MCCHO_ROWS.
 set -ex
 W=/workspace; B=s3://xray-hands
 mkdir -p $W/eval && aws s3 cp --quiet $EVAL_CODE - | tar -xzf - -C $W/eval
@@ -39,8 +39,10 @@ sed -i 's/dtype=np\.float)/dtype=np.float64)/' $W/mccho/util/pos_embed.py
 pip install -q omegaconf plotly
 aws s3 cp --quiet $B/raw/baselines/mcc_ho/mccho_best_checkpoint.pth $W/mccho/
 cd $W/mccho
-python3 $W/eval/scripts/bench/mccho/dump.py --gt $W/gt.npz --hands $OUT/hort --checkpoint mccho_best_checkpoint.pth \
-  --out $OUT/mccho ${LIMIT:+--limit $LIMIT}
-python3 $W/eval/scripts/bench/mccho/dump.py --gt $W/gt.npz --gt-hand --checkpoint mccho_best_checkpoint.pth \
-  --out $OUT/mccho_gthand ${LIMIT:+--limit $LIMIT}
-head -c 400 $OUT/mccho/_summary.json; head -c 400 $OUT/mccho_gthand/_summary.json
+# MCCHO_ROWS: which rows this job runs (~18 s/frame each on an RTX 6000 Ada: one row per job fits the deadline)
+for r in ${MCCHO_ROWS:-mccho mccho_gthand}; do
+  if [ $r = mccho ]; then H="--hands $OUT/hort"; else H="--gt-hand"; fi
+  python3 $W/eval/scripts/bench/mccho/dump.py --gt $W/gt.npz $H --checkpoint mccho_best_checkpoint.pth \
+    --out $OUT/$r ${LIMIT:+--limit $LIMIT}
+  head -c 400 $OUT/$r/_summary.json
+done

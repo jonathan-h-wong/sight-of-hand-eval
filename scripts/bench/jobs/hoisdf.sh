@@ -7,10 +7,12 @@ W=/workspace; B=s3://xray-hands
 mkdir -p $W/eval && aws s3 cp --quiet $EVAL_CODE - | tar -xzf - -C $W/eval
 python3 -c 'import torch' 2>/dev/null || pip install -q torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu126
 apt-get install -y -qq unzip > /dev/null 2>&1 || true
-pip install -q configargparse tqdm matplotlib opencv-python-headless scipy kornia trimesh chumpy tensorboard pillow pandas pyarrow \
-  open3d || pip install -q configargparse tqdm matplotlib opencv-python-headless scipy kornia trimesh chumpy tensorboard pillow pandas pyarrow
+pip install -q "git+https://github.com/zerchen/chumpy"  # PyPI chumpy fails on numpy>=1.24
+pip install -q configargparse tqdm matplotlib opencv-python-headless scipy kornia trimesh tensorboard pillow pandas pyarrow \
+  open3d || pip install -q configargparse tqdm matplotlib opencv-python-headless scipy kornia trimesh tensorboard pillow pandas pyarrow
 python3 -c 'import open3d' 2>/dev/null || { mkdir -p /tmp/o3d/open3d && echo "" > /tmp/o3d/open3d/__init__.py; export PYTHONPATH=$PYTHONPATH:/tmp/o3d; }
 git clone -q https://github.com/amathislab/HOISDF $W/hoisdf && git -C $W/hoisdf checkout -q 666e5b7
+python3 $W/eval/scripts/bench/hoisdf/patch_src.py $W/hoisdf
 H=$W/hd; mkdir -p $H/ann $H/fast $H/img $H/dex
 # weights, templates, annotations, test SDFs (all of test.zip: the dataset indexes the full sorted SDF list)
 for f in ckpts simple_ycb_models; do aws s3 cp --quiet $B/raw/hoisdf/$f.zip $H/$f.zip && (cd $H && python3 -m zipfile -e $f.zip .); done
@@ -53,4 +55,6 @@ for k, v in rep.items():
 open(p, "w").write(s)
 EOF
 grep -n "setting =\|_dir =\|fast_path =" main/config.py
+# torch>=2.6 loads weights_only by default; the released HOISDF checkpoints carry epoch/optimizer state
+export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1
 python3 $W/eval/scripts/bench/hoisdf/dump.py --ckpt $CK --out $OUT/hoisdf

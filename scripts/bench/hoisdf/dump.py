@@ -55,10 +55,11 @@ def main():
     sys.path.insert(0, os.getcwd())
     import torch
     import tqdm
-    from config import cfg
+    from main.config import cfg
     from common.base import Tester
     from common.metrics import eval_hand_joint
 
+    cfg.calc_mutliscale_dim(cfg.use_big_decoder, cfg.resnet_type)  # as their main/test.py parse_args
     cfg.set_args("0", a.ckpt)
     cfg.create_log_dir()
     t = Tester(None)

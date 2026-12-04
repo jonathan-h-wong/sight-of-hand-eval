@@ -10,7 +10,7 @@ J=s3://xray-hands/work/b0/jobs; SPLIT=s3://xray-hands/eval/dexycb/benchmarks/lcd
 P=()
 # ours: eval meshes (4 shards) + MANO fits
 if aws s3 ls $J/bench_${RUN}_mano/out/fits/ > /dev/null 2>&1; then
-  for i in 0 1 2 3; do aws s3 sync --quiet $J/bench_${RUN}_$i/out/eval_$RUN/meshes $D/raw/$RUN/meshes; done
+  for i in ${SHARDS:-0a 0b 1 2 3}; do aws s3 sync --quiet $J/bench_${RUN}_$i/out/eval_$RUN/meshes $D/raw/$RUN/meshes; done
   aws s3 sync --quiet $J/bench_${RUN}_mano/out/fits $D/raw/$RUN/fits
   python3 scripts/bench/ours/convert.py --gt $D/gt.npz --meshes $D/raw/$RUN/meshes --fits $D/raw/$RUN/fits --row $RUN \
     --out $D/preds

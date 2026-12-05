@@ -25,9 +25,9 @@ if aws s3 ls $J/bench_hoisdf/out/hoisdf/preds.npz > /dev/null 2>&1; then
   P+=(--pred "hoisdf=$D/preds/hoisdf")
 fi
 # HORT, MCC-HO (WiLoR hand), MCC-HO (GT hand): already one scorer npz per frame
-for r in hort mccho mccho_gthand; do
-  if aws s3 ls $J/bench_hort/out/$r/_summary.json > /dev/null 2>&1; then
-    aws s3 sync --quiet $J/bench_hort/out/$r $D/preds/$r
+for jr in bench_hort:hort bench_mccho:mccho bench_mccho_gt:mccho_gthand; do j=${jr%%:*}; r=${jr#*:}
+  if aws s3 ls $J/$j/out/$r/_summary.json > /dev/null 2>&1; then
+    aws s3 sync --quiet $J/$j/out/$r $D/preds/$r
     P+=(--pred "$r=$D/preds/$r")
   fi
 done

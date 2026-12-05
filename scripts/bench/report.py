@@ -50,7 +50,7 @@ def main():
                 diff = (v[(m, r)] - v[(m, a.ref)]).values
                 lo, hi = boot(diff, v.index.get_level_values("seq"))
                 low = any(k in m.split("/")[1] for k in LOWER)
-                lo, hi = (0.0, 0.0) if max(abs(lo), abs(hi)) < 1e-9 else (lo, hi)
+                lo, hi = (0.0, 0.0) if max(abs(lo), abs(hi)) < 1e-6 else (lo, hi)
                 better = (hi < 0) if low else (lo > 0)
                 worse = (lo > 0) if low else (hi < 0)
                 out.append({"row": r, "metric": m, "n": len(v), "diff": diff.mean(), "ci": f"[{lo:+.3f}, {hi:+.3f}]",

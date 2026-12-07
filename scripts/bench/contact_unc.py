@@ -122,8 +122,13 @@ def main():
     for lv in np.round(np.arange(K + 1) / K, 3):
         m = np.isclose(P_, lv)
         L.append(f"| {lv:.2f} | {m.sum()} | {G_[m].mean():.3f} |" if m.any() else f"| {lv:.2f} | 0 | - |")
-    L += ["", f"- Brier (p): {np.mean((P_ - G_) ** 2):.4f}; Brier of seed 42's 0/1 map: {np.mean((S_ - G_) ** 2):.4f}",
-          f"- AUROC of p for GT contact: {auroc(P_, G_):.3f}; of -median distance: {auroc(-Dm, G_):.3f}", ""]
+    L += ["", f"- Brier (p): {np.mean((P_ - G_) ** 2):.4f}; Brier of seed 42's 0/1 map: {np.mean(S_ != G_):.4f}",
+          f"- AUROC of p for GT contact: {auroc(P_, G_):.3f}; of -median distance: {auroc(-Dm, G_):.3f}", "",
+          "| median predicted hand-object distance over samples (mm) | vertices | GT contact rate |", "|---|---|---|"]
+    for lo_, hi_ in ((0, 1), (1, 2), (2, 3), (3, 5), (5, 10), (10, np.inf)):
+        m = (Dm >= lo_) & (Dm < hi_)
+        L.append(f"| {lo_:g}-{hi_:g} | {m.sum()} | {G_[m].mean():.3f} |" if m.any() else f"| {lo_:g}-{hi_:g} | 0 | - |")
+    L.append("")
     ok = df.dropna(subset=["disagree", "f1_ens"])
     rho, pv = spearmanr(ok.disagree, ok.f1_ens)
     L += ["## does disagreement flag bad frames?", "", f"- Spearman(disagreement, ensemble F1) = {rho:.3f} (p = {pv:.1e})",

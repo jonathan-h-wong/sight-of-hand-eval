@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-LOWER = ("mpjpe", "cd", "err", "max_mm", "vol_mm3")  # lower is better
+LOWER = ("mpjpe", "cd", "err", "max_mm", "vol_mm3", "gap")  # lower is better
 
 
 def boot(diff, groups, n=4000, seed=0):

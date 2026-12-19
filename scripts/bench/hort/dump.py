@@ -27,11 +27,12 @@ import torch
 
 def boxes_from_gt(z, i):
     K = z["K"][i]
+    lim = [int(z["W"][i]) - 1, int(z["H"][i]) - 1] if "W" in z else [639, 479]
 
     def box(V):
         uv = (V @ K.T)[:, :2] / V[:, 2:3]
-        x0, y0 = np.clip(uv.min(0), 0, [639, 479])
-        x1, y1 = np.clip(uv.max(0), 0, [639, 479])
+        x0, y0 = np.clip(uv.min(0), 0, lim)
+        x1, y1 = np.clip(uv.max(0), 0, lim)
         return np.array([x0, y0, x1, y1], np.float32)
 
     P = z["obj_pose"][i]
@@ -39,8 +40,13 @@ def boxes_from_gt(z, i):
     return box(z["hand_v"][i]), box(ov)
 
 
-def images(keys, bucket="xray-hands", prefix="train/b0_dexycb_s0_v1"):
+def images(keys, z=None, bucket="xray-hands", prefix="train/b0_dexycb_s0_v1"):
+    """Frames by key from the sample shards. With a gt file that has them (the M3 held-out sets, sight-of-hand
+    scripts/bench/export_gt_m3.py): its sample prefix, and frames with mirror = 1 flipped left-right (left hands
+    mirrored into right hands; that file's K and GT are already mirrored)."""
     import boto3
+    if z is not None and "prefix" in z:
+        prefix = str(z["prefix"])
     s3 = boto3.client("s3")
     idx = pd.read_parquet(io.BytesIO(s3.get_object(Bucket=bucket, Key=f"{prefix}/index.parquet")["Body"].read()))
     idx = idx.drop_duplicates("key").set_index("key").loc[keys]
@@ -52,6 +58,11 @@ def images(keys, bucket="xray-hands", prefix="train/b0_dexycb_s0_v1"):
                 k, ext = m.name.rsplit(".", 1)
                 if k in ks and ext == "jpg":
                     out[k] = cv2.imdecode(np.frombuffer(tf.extractfile(m).read(), np.uint8), cv2.IMREAD_COLOR)
+    if z is not None and "mirror" in z:
+        allk = list(z["keys"])
+        for k in out:
+            if z["mirror"][allk.index(k)]:
+                out[k] = np.ascontiguousarray(out[k][:, ::-1])
     return out
 
 
@@ -84,7 +95,7 @@ def main():
 
     z = np.load(a.gt)
     keys = list(z["keys"])[: a.limit or None]
-    imgs = images(keys)
+    imgs = images(keys, z)
     dev = torch.device("cuda")
     wilor, wcfg = load_wilor(checkpoint_path="./pretrained_models/wilor_final.ckpt",
                              cfg_path="./pretrained_models/model_config.yaml")

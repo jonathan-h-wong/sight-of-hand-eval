@@ -56,7 +56,7 @@ def main():
 
     z = np.load(a.gt)
     keys = list(z["keys"])[: a.limit or None]
-    imgs = images(keys)
+    imgs = images(keys, z)
     mf = torch.from_numpy(z["mano_f"].astype(np.int64))
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
